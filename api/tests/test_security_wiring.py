@@ -19,6 +19,7 @@ def _dependency_calls(dependant):
 def test_every_non_public_api_route_requires_authenticated_user():
     public = {
         ("/api/v1/health", "GET"),
+        ("/api/v1/health/ready", "GET"),
         ("/api/v1/auth/register", "POST"),
         ("/api/v1/auth/login", "POST"),
     }

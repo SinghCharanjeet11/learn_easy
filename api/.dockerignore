@@ -1,0 +1,12 @@
+# Keep secrets, local state and caches out of the build context (and so out of images).
+.env
+.env.*
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.db
+*.sqlite3
+tests/
+requirements-dev.txt

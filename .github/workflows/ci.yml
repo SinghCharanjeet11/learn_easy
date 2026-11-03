@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [developing, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: learneasy
+          POSTGRES_PASSWORD: learneasy-ci
+          POSTGRES_DB: learneasy_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U learneasy -d learneasy_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: api
+    env:
+      # Unit tests use in-memory SQLite; TEST_DATABASE_URL enables the PostgreSQL migration, drift,
+      # pgvector, shared rate-limit and SKIP LOCKED suites.
+      TEST_DATABASE_URL: postgresql+psycopg://learneasy:learneasy-ci@localhost:5432/learneasy_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: api/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Tests (SQLite + PostgreSQL) with coverage gate
+        run: pytest -q -p no:cacheprovider --cov=app/services --cov=app/repositories --cov-report=term-missing:skip-covered --cov-fail-under=80
+      - name: Dependency audit
+        run: pip-audit -r requirements.txt
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: npm ci --no-audit --no-fund
+      - name: Generated API types match the backend contract
+        run: |
+          pip install -q -r ../api/requirements.txt
+          (cd ../api && python -c "import json, app.main; print(json.dumps(app.main.app.openapi()))") > /tmp/openapi.json
+          npx openapi-typescript /tmp/openapi.json -o src/types/api.gen.ts
+          git diff --exit-code -- src/types/api.gen.ts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Dependency audit (runtime dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Build images
+        run: |
+          docker build -t learneasy-api:ci ./api
+          docker build -t learneasy-web:ci --build-arg NEXT_PUBLIC_API_URL= ./app
+      - name: Images contain no .env files and do not run as root
+        run: |
+          for image in learneasy-api:ci learneasy-web:ci; do
+            test "$(docker run --rm --entrypoint sh "$image" -c 'find / -name ".env*" -not -path "/proc/*" 2>/dev/null | grep -v example | wc -l')" = "0"
+            test "$(docker run --rm --entrypoint id "$image" -u)" != "0"
+          done
+      - name: Browser smoke tests against the full Compose stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait backend frontend worker
+          cd app && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium && npm run e2e
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: learneasy-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

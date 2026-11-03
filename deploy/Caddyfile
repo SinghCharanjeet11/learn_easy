@@ -1,0 +1,46 @@
+# Same-origin production entry point: TLS (automatic certificates for $LEARNEASY_DOMAIN), security
+# headers, request body limits, and routing of /api/* to the API replicas and everything else to the web app.
+{$LEARNEASY_DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /api/* {
+		# Largest upload (transcription audio, 20 MB) plus multipart overhead; the API enforces exact limits.
+		request_body {
+			max_size 21MB
+		}
+		reverse_proxy backend:8000 {
+			lb_policy round_robin
+			health_uri /api/v1/health/ready
+			health_interval 10s
+		}
+	}
+
+	handle {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy frontend:3000
+	}
+
+	log {
+		output stdout
+		# Request paths only; query strings can contain learner input.
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete *
+				}
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+}

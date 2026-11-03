@@ -1,35 +1,17 @@
-import type { paths } from "@/types/api.gen";
+import type { components } from "@/types/api.gen";
+import { http } from "./http";
 
-type RegisterResult = paths["/api/v1/auth/register"]["post"]["responses"][201]["content"]["application/json"];
-type LoginResult = paths["/api/v1/auth/login"]["post"]["responses"][200]["content"]["application/json"];
-type MeResult = paths["/api/v1/auth/me"]["get"]["responses"][200]["content"]["application/json"];
-type LogoutResult = paths["/api/v1/auth/logout"]["post"]["responses"][200]["content"]["application/json"];
-
-const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init.headers },
-  });
-  if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`);
-  }
-  return (await response.json()) as T;
-}
+type AuthResponse = components["schemas"]["AuthResponse"];
+type StatusResponse = components["schemas"]["StatusResponse"];
+export type SessionUser = components["schemas"]["UserResponse"];
 
 export const api = {
-  register: (email: string, password: string) =>
-    request<RegisterResult>("/api/v1/auth/register", { method: "POST", body: JSON.stringify({ email, password }) }),
-  login: (email: string, password: string) =>
-    request<LoginResult>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  me: () => request<MeResult>("/api/v1/auth/me"),
-  logout: (csrfToken: string) =>
-    request<LogoutResult>("/api/v1/auth/logout", {
-      method: "POST",
-      headers: { "X-CSRF-Token": csrfToken },
-    }),
+  register: (email: string, password: string) => http<AuthResponse>("/api/v1/auth/register", { method: "POST", json: { email, password } }),
+  login: (email: string, password: string) => http<AuthResponse>("/api/v1/auth/login", { method: "POST", json: { email, password } }),
+  me: () => http<SessionUser>("/api/v1/auth/me"),
+  logout: () => http<StatusResponse>("/api/v1/auth/logout", { method: "POST" }),
+  logoutAll: () => http<StatusResponse>("/api/v1/auth/logout-all", { method: "POST" }),
+  changePassword: (current_password: string, new_password: string) =>
+    http<AuthResponse>("/api/v1/auth/password", { method: "POST", json: { current_password, new_password } }),
+  deleteAccount: (password: string) => http<void>("/api/v1/auth/account", { method: "DELETE", json: { password } }),
 };
-
-export type SessionUser = MeResult;

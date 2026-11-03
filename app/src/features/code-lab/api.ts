@@ -1,14 +1,13 @@
-import type { components } from "@/types/api.gen";
-import { LinkedListRunResponseSchema, type LinkedListRunResponse } from "./types";
+import { http } from "@/lib/http";
 
-export type LinkedListProgram = components["schemas"]["LinkedListRunRequest"];
-const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { LinkedListRunResponseSchema, QueueRunResponseSchema, StackRunResponseSchema, type LabRunSummary, type PredictionResult } from "./types";
 
-export async function runLinkedList(program: LinkedListProgram): Promise<LinkedListRunResponse> {
-  const csrf = document.cookie.split("; ").find((cookie) => cookie.startsWith("csrf_token="))?.split("=").slice(1).join("=") ?? "";
-  const response = await fetch(`${baseUrl}/api/v1/code-lab/linked-list/run`, {
-    method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(program),
-  });
-  if (!response.ok) throw new Error(`Code Lab request failed (${response.status})`);
-  return LinkedListRunResponseSchema.parse(await response.json());
-}
+export const codeLabApi = {
+  runLinkedList: async (program: unknown) =>
+    LinkedListRunResponseSchema.parse(await http("/api/v1/code-lab/linked-list/run", { method: "POST", json: program })),
+  runStack: async (program: unknown) => StackRunResponseSchema.parse(await http("/api/v1/code-lab/stack/run", { method: "POST", json: program })),
+  runQueue: async (program: unknown) => QueueRunResponseSchema.parse(await http("/api/v1/code-lab/queue/run", { method: "POST", json: program })),
+  predict: (runId: number, seq: number, predictedType: string) =>
+    http<PredictionResult>(`/api/v1/code-lab/runs/${runId}/predictions`, { method: "POST", json: { seq, predicted_type: predictedType } }),
+  recentRuns: () => http<LabRunSummary[]>("/api/v1/code-lab/runs?limit=5"),
+};

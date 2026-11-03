@@ -35,7 +35,6 @@ class TagResponse(BaseModel):
 class NoteCreate(BaseModel):
     title: str = Field(default="Untitled note", min_length=1, max_length=240)
     content: str = Field(default="", max_length=200_000)
-    polished_content: str | None = Field(default=None, max_length=200_000)
     folder_id: int | None = None
     tag_ids: list[int] = Field(default_factory=list, max_length=50)
     is_pinned: bool = False
@@ -51,7 +50,6 @@ class NoteUpdate(BaseModel):
     base_version: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=240)
     content: str | None = Field(default=None, max_length=200_000)
-    polished_content: str | None = Field(default=None, max_length=200_000)
     folder_id: int | None = None
     tag_ids: list[int] | None = Field(default=None, max_length=50)
     is_pinned: bool | None = None
@@ -100,3 +98,11 @@ class NoteRevisionResponse(BaseModel):
     title: str
     content: str
     created_at: datetime
+
+
+class PolishedUpdate(BaseModel):
+    polished_content: str = Field(max_length=200_000)
+
+
+class AcceptRefinementRequest(BaseModel):
+    edited_output: str | None = Field(default=None, max_length=200_000)

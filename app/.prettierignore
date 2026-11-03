@@ -1,0 +1,2 @@
+# Generated from the backend OpenAPI schema (npm run gen:api).
+src/types/api.gen.ts

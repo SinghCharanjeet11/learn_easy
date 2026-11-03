@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DiagramSpecSchema } from "./diagrams";
 
 const edge = { id: "e1", source: "nodeA", target: "nodeB" };
-const nodes = [{ id: "nodeA", label: "First concept" }, { id: "nodeB", label: "Second concept" }];
+const nodes = [
+  { id: "nodeA", label: "First concept" },
+  { id: "nodeB", label: "Second concept" },
+];
 
 describe("DiagramSpec validation", () => {
   it("accepts a bounded, connected specification", () => {

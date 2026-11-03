@@ -1,0 +1,10 @@
+# Keep secrets, local state and caches out of the build context (and so out of images).
+.env
+.env.*
+node_modules/
+.next/
+out/
+coverage/
+public/vendor/
+npm-debug.log*
+*.tsbuildinfo

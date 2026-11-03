@@ -3,18 +3,29 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.modes import ProviderMode
+
 
 EvidenceKind = Literal["quiz", "prediction", "teach_back", "interview"]
 EvidenceState = Literal["demonstrated", "developing", "not_assessed", "uncertain"]
 
 
 class EvidenceCreate(BaseModel):
+    """Public evidence: quizzes and teach-backs. Predictions, spatial answers and interviews have their own
+    server-judged endpoints, so no client can assert a score."""
+
+    model_config = ConfigDict(extra="forbid")
+
     concept_id: str = Field(min_length=1, max_length=80)
-    kind: EvidenceKind
+    kind: Literal["quiz", "teach_back"]
     response: str = Field(min_length=1, max_length=10_000)
     revisit: dict | None = None
     assessment_id: int | None = None
-    is_correct: bool | None = None
+
+
+class SpatialAnswer(BaseModel):
+    target_region_id: str = Field(min_length=1, max_length=40)
+    chosen_region_id: str = Field(min_length=1, max_length=40)
 
 
 class TeachBackEvaluation(BaseModel):
@@ -37,6 +48,7 @@ class ConceptProgress(BaseModel):
     title: str
     description: str
     prerequisites: list[str]
+    domain: str = "general"
     state: EvidenceState
     explanation: str
     evidence: list[EvidenceSummary]
@@ -57,7 +69,7 @@ class AssessmentResult(BaseModel):
     score: float
     feedback: str
     evidence_state: EvidenceState
-    mode: Literal["demo", "live"] = "demo"
+    mode: ProviderMode = "demo"
 
 
 class AssessmentCard(BaseModel):
@@ -71,7 +83,7 @@ class AssessmentCard(BaseModel):
 class LearningHome(BaseModel):
     concepts: list[ConceptProgress]
     recommendations: list[Recommendation]
-    mode: Literal["demo"] = "demo"
+    mode: ProviderMode = "demo"
 
 
 class RecentLearningSession(BaseModel):
@@ -79,11 +91,12 @@ class RecentLearningSession(BaseModel):
     target_role: str
     status: str
     created_at: datetime
-    mode: Literal["demo", "live"]
+    mode: ProviderMode
 
 
 class InterviewStart(BaseModel):
     target_role: str = Field(min_length=2, max_length=160)
+    domains: list[str] | None = Field(default=None, max_length=5)
 
 
 class InterviewAnswer(BaseModel):
@@ -104,11 +117,13 @@ class InterviewSessionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     target_role: str
+    domains: list[str] = []
     status: str
     questions: list[dict]
     answers: list[dict]
     scorecard: dict
-    mode: Literal["demo", "live"]
+    mode: ProviderMode
+    created_at: datetime
 
 
 class MisconceptionFollowup(BaseModel):
