@@ -1,0 +1,6 @@
+{
+  "segments": [
+    {"start": 2, "end": 4, "text": "Alpha appears before the allowed playback position."},
+    {"start": 80, "end": 84, "text": "Alpha appears only after the allowed playback position."}
+  ]
+}
