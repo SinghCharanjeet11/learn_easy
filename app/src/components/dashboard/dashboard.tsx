@@ -144,7 +144,7 @@ export function Dashboard() {
             <aside className="dashboard-side-column">
               <section className="panel dashboard-section" aria-labelledby="recommendations-title">
                 <div className="dashboard-section-heading"><div><span className="eyebrow">RECOMMENDED NEXT</span><h2 id="recommendations-title">From your evidence</h2></div></div>
-                {learning?.recommendations.length ? <ul className="dashboard-recommendations">{learning.recommendations.slice(0, 4).map((recommendation) => <li key={`${recommendation.concept_id}-${recommendation.evidence_id}`}><strong>{recommendation.title}</strong><p>{recommendation.reason}</p><Link href="/learning">Revisit {recommendation.revisit.type ?? "concept"}</Link></li>)}</ul> : <EmptyState title="No revision recommendation" description="Recommendations appear when your assessment evidence points to a specific concept to revisit." />}
+                {learning?.recommendations.length ? <ul className="dashboard-recommendations">{learning.recommendations.slice(0, 4).map((recommendation) => <li key={`${recommendation.concept_id}-${recommendation.evidence_id}`}><strong>{recommendation.title}</strong><p>{recommendation.reason}</p><Link href="/learning">Revisit {typeof recommendation.revisit.type === "string" ? recommendation.revisit.type : "concept"}</Link></li>)}</ul> : <EmptyState title="No revision recommendation" description="Recommendations appear when your assessment evidence points to a specific concept to revisit." />}
               </section>
 
               <section className="panel dashboard-section" aria-labelledby="labs-title">

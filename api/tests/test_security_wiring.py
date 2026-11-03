@@ -1,6 +1,9 @@
 from fastapi.routing import APIRoute
+import pytest
+from pydantic import ValidationError
 
 from app.api.deps import get_current_user, require_csrf
+from app.core.config import Settings
 from app.main import create_app
 
 
@@ -38,3 +41,15 @@ def test_every_authenticated_mutation_requires_csrf():
             if method not in {"POST", "PUT", "PATCH", "DELETE"} or (route.path, method) in public_auth:
                 continue
             assert require_csrf in dependencies, f"{method} {route.path} is missing CSRF protection"
+
+
+def test_production_settings_reject_unsafe_cookie_secret_or_cors_values():
+    good = {"environment": "production", "secret_key": "x" * 48, "cookie_secure": True, "cors_origins": "https://learn.example"}
+    assert Settings(**good).allowed_origins == ["https://learn.example"]
+    for overrides in (
+        {"secret_key": "replace-with-a-secret"},
+        {"cookie_secure": False},
+        {"cors_origins": "*"},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(**{**good, **overrides})

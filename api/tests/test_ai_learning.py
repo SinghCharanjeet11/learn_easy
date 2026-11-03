@@ -112,7 +112,6 @@ def test_recent_interviews_are_owner_scoped(client):
     response = client.get("/api/v1/learning/interviews/recent")
     assert response.status_code == 200
     assert response.json() == []
-    assert response.json() != [{"id": owned.json()["id"], "target_role": "Frontend Developer", "status": "in_progress", "created_at": owned.json()["created_at"], "mode": "demo"}]
 
 
 def test_user_cannot_generate_diagram_from_another_users_note(client):

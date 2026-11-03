@@ -25,7 +25,7 @@ describe("dashboard", () => {
   it("shows real-data empty states and links to learning actions", async () => {
     render(<Dashboard />);
 
-    expect(await screen.findByRole("heading", { name: "learner" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Welcome back, learner" })).toBeInTheDocument();
     expect(screen.getByText("Your notebook is ready")).toBeInTheDocument();
     expect(screen.getByText("No interview sessions yet")).toBeInTheDocument();
     expect(screen.getByText("No revision recommendation")).toBeInTheDocument();

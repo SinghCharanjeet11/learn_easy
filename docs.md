@@ -134,6 +134,7 @@ Protected endpoints inject `get_current_user`; public exceptions are `/health`, 
 | POST | `/api/v1/auth/logout` | Auth + CSRF | End session |
 | GET | `/api/v1/auth/me` | Auth | Current account |
 | GET/POST/GET/PATCH/DELETE | `/api/v1/notes`, `/api/v1/notes/{id}` | Auth; CSRF on writes | Note list/create/read/update/delete |
+| GET | `/api/v1/notes/recent` | Auth | Four owner-scoped title/text previews for the dashboard |
 | GET | `/api/v1/notes/{id}/revisions` | Auth | Owner's raw revision history |
 | POST/GET | `/api/v1/notes/{id}/transcriptions[/{job}]` | Auth; CSRF + rate limit on upload | Submit and poll transcription |
 | POST/GET | `/api/v1/notes/{id}/refinements[/{job}]` | Auth; CSRF + rate limit on creation | Start and poll refinement |
