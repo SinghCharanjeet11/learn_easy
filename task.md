@@ -1,25 +1,36 @@
 # LearnEasy delivery tracker
 
 Statuses: [x] verified in the current repository, [ ] not implemented, [~] partial or depends on an external input.
+Detailed task list: `docs/blueprint/TASK_TRACKER.md`.
 
 ## Foundation
-- [x] Architecture: FastAPI app factory, typed OpenAPI contract generation, auth service/repository separation, and Next.js App Router foundation.
-- [x] Frontend foundation: strict TypeScript, dark theme, app shell/navigation, auth pages, Zustand session state, API client, and error/loading/empty primitives.
-- [x] Backend foundation: settings, CORS, request-id logging, error envelope, health, Argon2 auth, CSRF, route rate limiting, and auth tests.
-- [~] Database: SQLAlchemy User model/session and Alembic migration are implemented; migration verified on fresh SQLite, PostgreSQL migration awaits a running Docker daemon.
-- [~] Deployment readiness: Compose, Dockerfiles, environment template, and Makefile exist; Compose startup is not verified because Docker daemon is unavailable; production hardening pending.
+- [x] Architecture: layered FastAPI app (routes → services → repositories), domain errors with stable codes, dynamic demo/live mode, OpenAPI-generated TypeScript contract.
+- [x] Frontend foundation: strict TypeScript, shared HTTP client, session hydration and route guard, account menu, lucide icons, Framer Motion with reduced-motion support, Prettier.
+- [x] Security: revocable sessions (per device and everywhere), sliding renewal with absolute cap, CSRF, policy-based rate limits shared through PostgreSQL, security headers and CSP, streamed upload limits.
+- [x] Database: migrations 0001–0008 verified up/down on SQLite and PostgreSQL 16 + pgvector with zero model drift.
+- [x] Durable jobs: PostgreSQL job claims (SKIP LOCKED), retries, lease reaping, retention purge, worker process.
 
-## Product milestones
-- [~] AI/RAG: source-aware ingestion, demo embeddings/reranking, permission/time-filtered hybrid retrieval, verified citations, and explicit demo UI are implemented; live LLM generation and production embeddings/reranking remain.
-- [~] DSA lab: deterministic Linked List operation events, authenticated/rate-limited/CSRF-protected endpoint, replay UI, Monaco editor, step controls, prediction, and tutor context are implemented; additional data structures and full browser smoke coverage remain.
-- [~] 3D lab: reusable SubjectModule contract and procedural Brain showcase with accessible region metadata, tutor context, orbit controls, fallback, and spatial assessment; broader subject modules remain.
-- [~] Gestures: MediaPipe hand control is opt-in, locally processed, visible while active, and backed by a tested pure mapper; camera hardware/browser smoke checks remain.
-- [~] Quick Notes core: owner-scoped notes, immutable raw revisions, offline drafts, voice transcription review, protected configurable refinement jobs, diff/accept/reject, and validated Mermaid suggestions are implemented; production providers require credentials.
-- [~] Assessment: seeded concepts/rubrics, quiz/prediction/teach-back evidence, evidence-derived states, misconceptions, and evidence-linked recommendations are implemented; broader assessment coverage remains.
-- [~] Interview: role-targeted demo questions, targeted follow-ups, owner-scoped sessions, and rubric scorecards are implemented; live question generation requires a configured provider.
+## Product
+- [x] Brand and theme: "l." mark and lowercase wordmark (`app/src/components/brand/logo.tsx`, `app/src/app/icon.svg`), neutral near-black theme with one orange accent token; split-screen sign-in and register (icons, show/hide password, live length check, real app screen).
+- [x] Themes and shell: light and dark palettes with a top-bar toggle (system default, saved choice applied before paint); account menu (name, settings, sign out) top right; one shared content width per page; mode badges removed from screens, provider status shown once in Settings.
+- [x] Brain showcase 3D: one folded cortex surface coloured by lobe, cerebellum with folia, brainstem, hippocampus revealed by a cutaway; studio lighting, pedestal, contact shadow, hover and click selection with a tracked label.
+- [~] Landing film slot: renders `public/landing/film.mp4` (and `film-poster.jpg`) when present at build time; no film supplied yet.
+- [x] Tutor as a chat: session rail, full-height conversation (learner right, tutor left with citations), centred empty state with suggestions, docked composer (Enter sends).
+- [x] Landing page at `/` (live headline trace, in-browser stack preview, real app screens) and dashboard at `/dashboard` (real totals, learning-loop flow, activity tab).
+- [x] Accounts: password change, sign out everywhere, account deletion.
+- [x] Quick Notes: per-account drafts, conflict resolution, revision history and restore, folder/tag management, server-validated refinement acceptance, voice capture, diagrams.
+- [~] Tutor and RAG: pgvector + full-text retrieval with SQL-enforced bounds, persisted sessions, citation-verified answers, source view. A live LLM generator is implemented and tested with a fake provider; no real provider was configured here.
+- [x] Code Lab: Linked List, Stack and Queue; persisted runs; server-judged predictions.
+- [x] Brain: server-judged identification quiz; self-hosted MediaPipe assets.
+- [~] Gestures: camera start fixed (preview stays mounted, GPU→CPU model fallback, plain camera errors); verified with a simulated camera in Chromium and unit tests. Not yet tried with a physical camera and real hands.
+- [x] Adaptive learning: recommendations from current state, assessment-specific quiz scoring, misconceptions from data.
+- [x] Interview: topic-scoped questions, session history and resume.
+- [ ] Optional: tree/graph/sorting labs, diagram persistence, resource dedupe, licensed anatomical model, email password reset.
 
 ## Quality and release
-- [~] Testing: backend pytest (33 passed), frontend typecheck/lint/Vitest (16 passed)/production build pass; fresh SQLite Alembic upgrade pass; PostgreSQL migration and device/browser smoke checks pending.
-- [x] README: setup and commands describe the foundation and state the absent PRD dependency.
-- [x] docs.md: implemented behavior and unimplemented features are clearly separated.
-- [~] Deployment readiness: local Compose definition exists; production secret handling, secure cookies, health checks, and deployment verification remain.
+- [x] Backend tests: 80 passed (including the PostgreSQL suites); coverage 80% on services and repositories.
+- [x] Frontend: lint, format, typecheck and production build pass; Vitest 32 passed.
+- [x] End to end: Playwright smoke tests 8 passed against the running stack.
+- [x] Deployment configuration: dev and production Compose, Caddy, multi-stage non-root images, CI workflow. Both Compose files and the Caddyfile validate.
+- [~] Not yet executed: Docker image builds and the CI pipeline itself, load tests, manual screen-reader pass.
+- [~] PRD: `docs/PRD.pdf` is missing.

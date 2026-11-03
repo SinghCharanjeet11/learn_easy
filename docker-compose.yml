@@ -1,6 +1,22 @@
+# Local development stack: PostgreSQL+pgvector, one-off migrations, API, background worker, web.
+# Every setting in .env reaches the Python services (see .env.example); nothing secret is baked into images.
+
+x-api: &api
+  build:
+    context: ./api
+  image: learneasy-api:dev
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://learneasy:learneasy-local-only@postgres:5432/learneasy}
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-learneasy}
       POSTGRES_USER: ${POSTGRES_USER:-learneasy}
@@ -15,35 +31,42 @@ services:
       timeout: 5s
       retries: 12
 
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
   backend:
-    build:
-      context: ./api
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://learneasy:learneasy-local-only@postgres:5432/learneasy}
-      SECRET_KEY: ${SECRET_KEY:-replace-with-a-long-random-secret-before-deployment}
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10}
-      AUTH_RATE_WINDOW_SECONDS: ${AUTH_RATE_WINDOW_SECONDS:-60}
+    <<: *api
     ports:
       - "8000:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *api
+    command: ["python", "-m", "app.workers.run"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   frontend:
     build:
       context: ./app
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
-    environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    image: learneasy-web:dev
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

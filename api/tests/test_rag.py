@@ -115,7 +115,8 @@ def test_upload_allowlist_size_limit_and_filename_sanitization(client, monkeypat
         data={"source_type": "note"},
         files={"file": ("payload.exe", b"not allowed", "application/octet-stream")},
     )
-    assert rejected.status_code == 422
+    assert rejected.status_code == 415
+    assert rejected.json()["error"]["code"] == "unsupported_media_type"
 
     small_limit = SimpleNamespace(resource_upload_max_bytes=8)
     monkeypatch.setattr("app.api.routes.resources.get_settings", lambda: small_limit)

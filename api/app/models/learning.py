@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, Float, ForeignKey, Index, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -15,6 +15,16 @@ class Concept(Base):
     prerequisites: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     rubric: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     revisit: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    domain: Mapped[str] = mapped_column(String(32), default="general", server_default="general", nullable=False, index=True)
+
+
+class Misconception(Base):
+    __tablename__ = "misconceptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    concept_id: Mapped[str] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True)
+    misconception: Mapped[str] = mapped_column(Text, nullable=False)
+    follow_up: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class Assessment(Base):
@@ -44,6 +54,7 @@ class AssessmentAttempt(Base):
 
 class LearningEvidence(Base):
     __tablename__ = "learning_evidence"
+    __table_args__ = (Index("ix_learning_evidence_owner_concept_created", "owner_id", "concept_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -63,9 +74,11 @@ class InterviewSession(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     target_role: Mapped[str] = mapped_column(String(160), nullable=False)
+    domains: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="in_progress")
     questions: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
     answers: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
     scorecard: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     mode: Mapped[str] = mapped_column(String(16), default="demo")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from app.core.config import get_settings
 from app.schemas.code_lab import LinkedListRunRequest
 from app.services.code_lab.linked_list import MAX_EVENTS, MAX_NODES, run_linked_list
 
@@ -86,6 +87,9 @@ def test_endpoint_requires_auth_and_returns_demo_events(client):
     assert response.status_code == 200
     assert response.json()["mode"] == "demo"
     assert response.json()["events"][0]["type"] == "node_created"
-    for _ in range(8):
+    assert isinstance(response.json()["run_id"], int)
+    limit, _window = get_settings().rate_limit("lab")
+    for _ in range(limit - 1):
         assert client.post("/api/v1/code-lab/linked-list/run", json=body, headers={"X-CSRF-Token": registration.json()["csrf_token"]}).status_code == 200
-    assert client.post("/api/v1/code-lab/linked-list/run", json=body, headers={"X-CSRF-Token": registration.json()["csrf_token"]}).status_code == 429
+    limited = client.post("/api/v1/code-lab/linked-list/run", json=body, headers={"X-CSRF-Token": registration.json()["csrf_token"]})
+    assert limited.status_code == 429 and int(limited.headers["retry-after"]) >= 1

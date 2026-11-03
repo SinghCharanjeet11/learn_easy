@@ -4,6 +4,7 @@ from enum import StrEnum
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -39,6 +40,7 @@ class Folder(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class Tag(Base):
@@ -49,6 +51,7 @@ class Tag(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     notes: Mapped[list["Note"]] = relationship(secondary=note_tags, back_populates="tags")
 
 
@@ -66,11 +69,11 @@ class Note(Base):
     is_favorite: Mapped[bool] = mapped_column(default=False, nullable=False)
     course_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     lesson_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    timestamp_seconds: Mapped[float | None] = mapped_column(nullable=True)
+    timestamp_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     code_location: Mapped[str | None] = mapped_column(String(500), nullable=True)
     concept_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), index=True)
 
     folder: Mapped[Folder | None] = relationship()
     tags: Mapped[list[Tag]] = relationship(secondary=note_tags, back_populates="notes")

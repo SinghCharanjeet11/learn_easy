@@ -1,0 +1,710 @@
+/* Landing page. Neutral near-black ground, light ink and one orange accent; square corners; motion is transform + opacity only. */
+
+.lp {
+  --lp-margin: clamp(16px, 4vw, 56px);
+  --lp-gap: clamp(112px, 14vw, 200px);
+  --lp-display: clamp(56px, 6.8vw, 132px);
+  --lp-heading: clamp(40px, 5.6vw, 92px);
+  --lp-title: clamp(24px, 2.4vw, 36px);
+  --lp-body: 18px;
+  --lp-lead: 20px;
+  --lp-small: 15px;
+  --lp-ink: var(--foreground);
+  --lp-field: var(--gray-94);
+  --lp-field-ink: var(--gray-06);
+  --lp-action: var(--accent);
+  overflow-x: clip;
+  color: var(--lp-ink);
+  background: var(--background);
+  font-size: var(--lp-body);
+  line-height: 1.55;
+}
+
+.lp h1,
+.lp h2,
+.lp h3 {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.lp p {
+  margin: 0;
+}
+.lp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Navigation: a plain bar, wordmark left, links right. */
+.lp-nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px var(--lp-margin);
+}
+.lp-wordmark .logo-word {
+  font-size: 26px;
+}
+.lp-nav nav {
+  display: flex;
+  gap: clamp(16px, 3vw, 40px);
+  font-size: var(--lp-small);
+}
+.lp-nav nav a {
+  color: var(--gray-77);
+  transition: color 0.18s;
+}
+.lp-nav nav a:hover {
+  color: var(--lp-ink);
+}
+
+/* Hero: one sentence at poster scale with a live lab trace where "it" would be. */
+.lp-hero {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+  grid-template-rows: 1fr auto;
+  column-gap: clamp(24px, 4vw, 64px);
+  row-gap: 40px;
+  padding: 120px var(--lp-margin) 40px;
+}
+.lp-hero-figure {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  margin: 0;
+}
+.lp-hero-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lp-hero-figure figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: var(--lp-small);
+}
+.lp-sentence {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.24em;
+  font-size: var(--lp-display);
+}
+.lp-trace {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  min-width: 2.7em;
+  height: 0.74em;
+  letter-spacing: 0;
+}
+.lp-trace-step {
+  display: inline-flex;
+  align-items: center;
+}
+.lp-trace-node {
+  display: grid;
+  place-items: center;
+  width: 0.66em;
+  height: 0.66em;
+  color: var(--accent);
+  background: var(--line);
+  font-size: 1em;
+  line-height: 1;
+  transition:
+    background 0.4s,
+    color 0.4s;
+}
+.lp-trace-node::before {
+  content: attr(data-value);
+  font-size: 0.4em;
+  font-weight: 700;
+}
+.lp-trace-node.is-head {
+  color: var(--lp-field-ink);
+  background: var(--accent);
+}
+.lp-trace-node.is-tail {
+  color: var(--lp-field-ink);
+  background: var(--blue);
+}
+.lp-trace-arrow {
+  position: relative;
+  width: 0.28em;
+  height: 0.045em;
+  background: var(--gray-48);
+}
+.lp-trace-arrow::after {
+  content: "";
+  position: absolute;
+  right: -0.02em;
+  top: 50%;
+  border: 0.07em solid transparent;
+  border-left: 0.09em solid var(--gray-48);
+  border-right: 0;
+  transform: translateY(-50%);
+}
+.lp-hero-foot {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 24px;
+}
+.lp-hero-foot p {
+  grid-column: 1 / span 6;
+  max-width: 44ch;
+  font-size: var(--lp-lead);
+}
+.lp-hero-foot .lp-button {
+  grid-column: 11 / -1;
+  justify-self: end;
+}
+
+/* The one action. */
+.lp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 24px;
+  color: var(--accent-ink);
+  background: var(--lp-action);
+  font-size: var(--lp-body);
+  font-weight: 650;
+  white-space: nowrap;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.lp-button:hover {
+  background: var(--accent-strong);
+}
+.lp-button:active {
+  transform: translateY(1px) scale(0.99);
+}
+.lp-button-inverse {
+  min-height: 56px;
+}
+
+/* Sections share one rhythm and one margin. */
+.lp-section {
+  padding: var(--lp-gap) var(--lp-margin) 0;
+}
+.lp-section h2 {
+  max-width: 16ch;
+  font-size: var(--lp-heading);
+}
+
+/* Try it: the program is the headline-sized input. */
+.lp-try h2 {
+  margin-bottom: 56px;
+}
+.lp-play-input {
+  width: 100%;
+  padding: 0 0 8px;
+  border: 0;
+  color: var(--accent);
+  background: transparent;
+  font: inherit;
+  font-size: clamp(36px, 6vw, 96px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  caret-color: var(--blue);
+  outline: none;
+}
+.lp-play-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+.lp-play-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  margin-top: 48px;
+}
+.lp-play-stack {
+  background: var(--surface);
+}
+.lp-play-stack .list-diagram {
+  display: block;
+  width: 100%;
+  height: 320px;
+}
+.lp-play-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 14px;
+  font-size: var(--lp-lead);
+}
+.lp-play-steps li.is-error {
+  color: var(--danger);
+}
+.lp-play-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 40px;
+}
+.lp-play-examples button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  color: var(--lp-ink);
+  background: var(--surface-raised);
+  font: inherit;
+  font-size: var(--lp-small);
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.lp-play-examples button:hover {
+  background: var(--gray-19);
+}
+.lp-play-examples button:active {
+  transform: scale(0.98);
+}
+.lp-note {
+  max-width: 60ch;
+  margin-top: 32px !important;
+  color: var(--muted);
+  font-size: var(--lp-small);
+}
+
+/* How it works: the loop drawn as one proportional bar. */
+.lp-how h2 {
+  margin-bottom: 64px;
+}
+.lp-bar {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-bar li {
+  flex-basis: 0;
+  min-width: 12%;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.lp-bar-fill {
+  display: block;
+  min-height: max(22vh, 170px);
+  padding: 20px;
+  color: var(--lp-field-ink);
+  font-size: var(--lp-title);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.lp-bar li:nth-child(1) .lp-bar-fill {
+  background: var(--lp-field);
+}
+.lp-bar li:nth-child(2) .lp-bar-fill {
+  background: var(--accent);
+}
+.lp-bar li:nth-child(3) .lp-bar-fill {
+  background: var(--blue);
+}
+.lp-bar li:nth-child(4) .lp-bar-fill {
+  color: var(--lp-ink);
+  background: var(--surface-raised);
+}
+.lp-bar-clause {
+  max-width: 24ch;
+  font-size: var(--lp-body);
+}
+
+/* Inside the studio: rows hang from one axis; each carries a real screen at the right margin. */
+.lp-inside h2 {
+  margin-left: 16.666%;
+}
+.lp-rows {
+  display: grid;
+  gap: 112px;
+  margin-top: 96px;
+}
+.lp-row {
+  display: grid;
+  grid-template-columns: 16.666% minmax(0, 1fr) auto;
+  gap: 40px;
+  align-items: start;
+}
+.lp-row-text {
+  grid-column: 2;
+  max-width: 34ch;
+}
+.lp-row-text h3 {
+  margin-bottom: 18px;
+  font-size: var(--lp-title);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.lp-row-figure {
+  grid-column: 3;
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.lp-row-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lp-row-figure.is-wide {
+  width: clamp(360px, 46vw, 760px);
+}
+.lp-row-figure.is-tall {
+  width: clamp(300px, 30vw, 460px);
+}
+.lp-row-figure.is-square {
+  width: clamp(340px, 40vw, 640px);
+}
+
+/* The close: the page's colours flip. */
+.lp-close {
+  min-height: 90svh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  margin-top: var(--lp-gap);
+  padding: 96px var(--lp-margin) 40px;
+  color: var(--lp-field-ink);
+  background: var(--lp-field);
+}
+.lp-close h2 {
+  max-width: 11ch;
+  font-size: clamp(56px, 10vw, 168px);
+  line-height: 0.92;
+}
+.lp-close-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.lp-close-foot p {
+  max-width: 34ch;
+  font-size: var(--lp-lead);
+}
+
+/* Footer: invitation, links, then the name cropped by the bottom edge. */
+.lp-footer {
+  position: relative;
+  overflow: hidden;
+  padding: 96px var(--lp-margin) 0;
+  background: var(--background);
+}
+.lp-footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 40px;
+}
+.lp-footer-invite {
+  max-width: 18ch;
+  font-size: var(--lp-title);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.lp-footer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: var(--lp-small);
+}
+.lp-footer ul a:hover {
+  color: var(--accent);
+}
+.lp-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 96px;
+  color: var(--muted);
+  font-size: var(--lp-small);
+}
+/* Optional film band: one muted loop, full width between the margins. */
+.lp-film {
+  padding: var(--lp-gap) var(--lp-margin) 0;
+}
+.lp-film-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--surface);
+}
+.lp-film-caption {
+  margin-top: 16px !important;
+  color: var(--muted);
+  font-size: var(--lp-small);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-film {
+    display: none;
+  }
+}
+
+/* The whole wordmark, sized so it spans the page between the margins, in the accent. */
+.lp-footer-name {
+  margin: 72px 0 0 -0.05em !important;
+  padding-bottom: 0.16em;
+  color: var(--accent);
+  font-size: calc((100vw - 2 * var(--lp-margin)) / 4.62);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+  white-space: nowrap;
+}
+
+/* Motion: entrances only when script has switched them on and motion is allowed. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="on"] .lp [data-reveal] {
+    transition:
+      opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  [data-motion="on"] .lp [data-reveal]:not(.is-in) {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  [data-motion="on"] .lp .lp-section > [data-reveal]:nth-child(2),
+  [data-motion="on"] .lp .lp-row-figure[data-reveal],
+  [data-motion="on"] .lp .lp-close-foot {
+    transition-delay: 90ms;
+  }
+  [data-motion="on"] .lp .lp-section > [data-reveal]:nth-child(3) {
+    transition-delay: 180ms;
+  }
+  [data-motion="on"] .lp .lp-bar li:nth-child(2) {
+    transition-delay: 80ms;
+  }
+  [data-motion="on"] .lp .lp-bar li:nth-child(3) {
+    transition-delay: 160ms;
+  }
+  [data-motion="on"] .lp .lp-bar li:nth-child(4) {
+    transition-delay: 240ms;
+  }
+  .lp-hero-foot > * {
+    animation: lp-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.35s both;
+  }
+  .lp-hero-foot > :last-child {
+    animation-delay: 0.45s;
+  }
+  .lp-sentence > span:not(.lp-trace) {
+    animation: lp-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  /* The signature move: the hero's product screen opens like a shutter on load (CSS only, so it never stays hidden). */
+  .lp-hero-figure {
+    animation: lp-shutter 1.1s cubic-bezier(0.7, 0, 0.2, 1) 0.2s both;
+  }
+  .lp-hero-figure img {
+    animation: lp-settle 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
+  }
+  .lp-sentence > span:last-child {
+    animation-delay: 120ms;
+  }
+}
+@keyframes lp-shutter {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes lp-settle {
+  from {
+    transform: scale(1.12);
+  }
+}
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.18em);
+  }
+}
+
+/* Tablet. */
+@media (max-width: 1000px) {
+  .lp-hero {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .lp-hero-figure {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .lp-hero-foot {
+    grid-row: 2;
+  }
+  .lp-sentence {
+    padding-top: 40px;
+  }
+  .lp-play-answer {
+    grid-template-columns: 1fr;
+  }
+  .lp-bar {
+    flex-direction: column;
+  }
+  .lp-bar li {
+    min-width: 0;
+  }
+  .lp-bar-fill {
+    min-height: 96px;
+  }
+  .lp-bar-clause {
+    max-width: none;
+  }
+  .lp-hero-foot p {
+    grid-column: 1 / span 8;
+  }
+  .lp-hero-foot .lp-button {
+    grid-column: 9 / -1;
+  }
+  .lp-inside h2,
+  .lp-row {
+    margin-left: 0;
+  }
+  .lp-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lp-row-text {
+    grid-column: 1;
+  }
+  .lp-row-figure {
+    grid-column: 2;
+  }
+}
+
+/* Phone: its own composition. */
+@media (max-width: 680px) {
+  .lp {
+    --lp-gap: 96px;
+    --lp-body: 16px;
+  }
+  .lp-nav nav a:not(:last-child) {
+    display: none;
+  }
+  .lp-hero {
+    padding-top: 104px;
+  }
+  .lp-sentence {
+    flex-direction: column;
+    align-items: flex-start;
+    row-gap: 0.12em;
+    font-size: 19vw;
+    line-height: 0.92;
+  }
+  .lp-trace {
+    align-self: flex-start;
+    height: 0.8em;
+  }
+  .lp-hero-foot {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .lp-hero-foot p,
+  .lp-hero-foot .lp-button {
+    grid-column: 1;
+    justify-self: stretch;
+  }
+  .lp-section h2 {
+    font-size: 11vw;
+  }
+  .lp-play-input {
+    font-size: 10vw;
+  }
+  .lp-play-answer {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin-top: 28px;
+  }
+  .lp-play-examples button {
+    flex: 1 1 100%;
+  }
+  .lp-bar {
+    flex-direction: column;
+  }
+  .lp-bar li {
+    min-width: 0;
+  }
+  .lp-bar-fill {
+    min-height: 0;
+    height: auto;
+  }
+  .lp-bar li:nth-child(1) .lp-bar-fill {
+    min-height: 84px;
+  }
+  .lp-bar li:nth-child(2) .lp-bar-fill {
+    min-height: 140px;
+  }
+  .lp-bar li:nth-child(3) .lp-bar-fill {
+    min-height: 160px;
+  }
+  .lp-bar li:nth-child(4) .lp-bar-fill {
+    min-height: 110px;
+  }
+  .lp-bar-clause {
+    max-width: none;
+  }
+  .lp-rows {
+    gap: 72px;
+    margin-top: 48px;
+  }
+  .lp-row {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .lp-row-figure {
+    grid-column: 1;
+  }
+  .lp-row-figure.is-wide,
+  .lp-row-figure.is-tall,
+  .lp-row-figure.is-square {
+    width: 100%;
+  }
+  .lp-row:nth-child(2) .lp-row-figure {
+    width: 72%;
+    justify-self: end;
+  }
+  .lp-close {
+    min-height: 80svh;
+    padding-top: 72px;
+  }
+  .lp-close h2 {
+    max-width: none;
+    font-size: 12vw;
+  }
+  .lp-close-foot .lp-button {
+    width: 100%;
+  }
+  .lp-footer-name {
+    font-size: 34vw;
+  }
+}

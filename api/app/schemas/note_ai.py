@@ -22,6 +22,7 @@ class RefinementJobResponse(BaseModel):
     output: str | None
     error: str | None
     mode: Literal["demo", "live"]
+    accepted_at: datetime | None = None
     created_at: datetime
 
 

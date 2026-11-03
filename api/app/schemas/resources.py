@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.modes import ProviderMode
+
 ResourceSource = Literal["note", "transcript", "pdf", "slides", "code"]
 
 
@@ -21,9 +23,10 @@ class ResourceResponse(BaseModel):
     filename: str
     mime_type: str
     source_type: ResourceSource
+    status: Literal["indexing", "ready", "failed"] = "ready"
     chunk_count: int
     created_at: datetime
-    mode: Literal["demo"] = "demo"
+    mode: ProviderMode = "demo"
 
 
 class RetrievedChunkResponse(BaseModel):
@@ -50,7 +53,7 @@ class ResourceSearchRequest(BaseModel):
 
 class ResourceSearchResponse(BaseModel):
     results: list[RetrievedChunkResponse]
-    mode: Literal["demo"] = "demo"
+    mode: ProviderMode = "demo"
 
 
 class CitationResponse(BaseModel):
@@ -77,4 +80,27 @@ class GroundedAnswerResponse(BaseModel):
     answer: str
     claims: list[GroundedClaimResponse]
     insufficient_evidence: bool
-    mode: Literal["demo"] = "demo"
+    mode: ProviderMode = "demo"
+    notice: str | None = None
+
+
+class ResourceChunkResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    resource_id: int
+    ordinal: int
+    content: str
+    source_type: ResourceSource
+    page: int | None = None
+    slide: int | None = None
+    start_ts: float | None = None
+    end_ts: float | None = None
+    code_path: str | None = None
+    line_start: int | None = None
+    line_end: int | None = None
+
+
+class ReindexResponse(BaseModel):
+    queued: int
+    mode: ProviderMode = "demo"

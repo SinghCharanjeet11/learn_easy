@@ -1,14 +1,38 @@
+import json
 import logging
 import re
 import time
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.config import get_settings
 from app.core.exception import error_payload
 
 logger = logging.getLogger("learneasy.request")
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line. Messages are key=value event strings; content is never logged."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {"ts": datetime.fromtimestamp(record.created, timezone.utc).isoformat(), "level": record.levelname, "logger": record.name, "event": record.getMessage()}
+        if record.exc_info:
+            entry["error_type"] = record.exc_info[0].__name__ if record.exc_info[0] else None
+        return json.dumps(entry)
+
+
+def configure_logging() -> None:
+    root = logging.getLogger("learneasy")
+    if root.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter() if get_settings().log_format == "json" else logging.Formatter("%(levelname)s %(name)s %(message)s"))
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    root.propagate = False
 
 
 def install_request_logging(application: FastAPI) -> None:

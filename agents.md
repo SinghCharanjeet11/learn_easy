@@ -14,7 +14,7 @@ Loop: Learn → Visualize → Interact → Experiment → Understand → Assess 
 ## Non-negotiable rules
 1. Inspect the repo before changing anything. Preserve working code. No duplicate implementations.
 2. Real functionality only. No buttons without actions, no fake metrics, no fabricated AI output or citations.
-3. No API key => **clearly labeled demo mode** (visible UI badge + `mode: "demo"` in API responses). App stays usable.
+3. No API key => demo providers (`mode: "demo"` in API responses). App stays usable. The UI states provider status once, in Settings → AI providers, instead of badging every screen (owner decision, 2026-11-04); a feature that cannot work without a provider says so plainly where it is used.
 4. All external services (LLM, embeddings, reranker, ASR) sit behind adapter interfaces with a demo/mock implementation.
 5. Never execute LLM-generated code. Never execute learner code in the API process.
    The code lab uses instrumented templates / a restricted operation DSL that emits validated events.
@@ -39,5 +39,5 @@ backend/tests, backend/alembic
 - New behavior has tests. `task.md` updated. Short summary: what changed, what ran, what's left.
 
 ## UX direction
-Dark-first, blue/cyan accent, premium minimal EdTech feel (not an admin template). Restrained motion, reduced-motion support,
+Light and dark themes (palette in `app/src/app/theme.css`, toggle in the top bar, follows the system until chosen); neutral ground with one warm orange accent (`--accent`), lowercase "learneasy" wordmark with the "l." mark (`components/brand/logo.tsx`), premium minimal EdTech feel (not an admin template). Restrained motion, reduced-motion support,
 visible empty/loading/error states, AI vs user vs source content visually distinguishable, color never the only signal.

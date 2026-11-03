@@ -1,13 +1,15 @@
 import re
 from dataclasses import dataclass
-from typing import Protocol, Sequence
+from typing import Literal, Protocol, Sequence
 
 from sqlalchemy.orm import Session
 
 from app.models.resource import LearningResource, ResourceChunk
-from app.repositories.resources import eligible_chunks, lexical_chunk_ids
+from app.repositories import resources as repository
 from app.schemas.resources import CitationResponse, GroundedClaimResponse, RetrievedChunkResponse
-from app.services.rag.adapters import DemoHashEmbedder, DemoPassThroughReranker, EmbeddingAdapter, RerankerAdapter, cosine_similarity
+from app.services.rag.adapters import DemoPassThroughReranker, EmbeddingAdapter, RerankerAdapter, default_embedder
+
+RRF_K = 60
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,13 @@ class RetrievedEvidence:
             score=self.score,
         )
 
+    def citation(self, excerpt: str) -> CitationResponse:
+        return CitationResponse(
+            chunk_id=self.chunk.id, resource_id=self.resource.id, resource_title=self.resource.title, source_type=self.chunk.source_type,
+            excerpt=excerpt, page=self.chunk.page, slide=self.chunk.slide, start_ts=self.chunk.start_ts, end_ts=self.chunk.end_ts,
+            code_path=self.chunk.code_path, line_start=self.chunk.line_start, line_end=self.chunk.line_end,
+        )
+
 
 def retrieve_resources(
     db: Session,
@@ -44,28 +53,20 @@ def retrieve_resources(
     embedder: EmbeddingAdapter | None = None,
     reranker: RerankerAdapter | None = None,
 ) -> list[RetrievedEvidence]:
-    """All candidate reads enforce owner/permission and timestamp bounds in SQL before scoring."""
-    vectorizer = embedder or DemoHashEmbedder()
+    """Every candidate query enforces owner/permission and timestamp bounds in SQL before scoring (BR-005)."""
+    vectorizer = embedder or default_embedder()
     ranker = reranker or DemoPassThroughReranker()
-    eligible = eligible_chunks(db, owner_id, allowed_max_seconds)
-    if not eligible:
-        return []
-
-    lexical_ids = lexical_chunk_ids(db, owner_id, query, allowed_max_seconds, eligible)
-    query_vector = vectorizer.embed(query)
-    dense = sorted(
-        ((cosine_similarity(query_vector, chunk.embedding), chunk.id) for chunk, _resource in eligible),
-        key=lambda pair: (-pair[0], pair[1]),
-    )
-    dense_ids = [chunk_id for score, chunk_id in dense if score >= 0.12]
+    candidate_limit = max(top_k * 4, top_k)
+    lexical_ids = repository.lexical_chunk_ids(db, owner_id, query, allowed_max_seconds, candidate_limit)
+    dense_ids = repository.dense_chunk_ids(db, owner_id, vectorizer.embed(query), vectorizer.model, allowed_max_seconds, candidate_limit)
 
     fused_scores: dict[int, float] = {}
     for ranked_ids in (lexical_ids, dense_ids):
         for rank, chunk_id in enumerate(ranked_ids, start=1):
-            fused_scores[chunk_id] = fused_scores.get(chunk_id, 0.0) + 1.0 / (60 + rank)
-    by_id = {chunk.id: (chunk, resource) for chunk, resource in eligible}
-    fused = sorted(fused_scores.items(), key=lambda item: (-item[1], item[0]))[: max(top_k * 4, top_k)]
-    candidates = [RetrievedEvidence(by_id[chunk_id][0], by_id[chunk_id][1], score) for chunk_id, score in fused]
+            fused_scores[chunk_id] = fused_scores.get(chunk_id, 0.0) + 1.0 / (RRF_K + rank)
+    fused = sorted(fused_scores.items(), key=lambda item: (-item[1], item[0]))[:candidate_limit]
+    rows = repository.chunks_by_ids(db, owner_id, [chunk_id for chunk_id, _ in fused], allowed_max_seconds)
+    candidates = [RetrievedEvidence(rows[chunk_id][0], rows[chunk_id][1], score) for chunk_id, score in fused if chunk_id in rows]
     retrieved_by_id = {candidate.chunk.id: candidate for candidate in candidates}
     reranked = ranker.rerank(query, candidates)[:top_k]
     return [
@@ -94,33 +95,28 @@ class DemoExtractiveGenerator:
             return []
         claims: list[GroundedClaimResponse] = []
         for item in evidence:
-            sentences = re.split(r"(?<=[.!?])\s+|\n+", item.chunk.content)
-            for sentence in sentences:
+            for sentence in re.split(r"(?<=[.!?])\s+|\n+", item.chunk.content):
                 sentence = sentence.strip()
                 sentence_terms = set(re.findall(r"[\w'-]+", sentence.casefold()))
                 if sentence and not self._instruction_text.search(sentence) and terms.intersection(sentence_terms):
                     excerpt = sentence[:280]
-                    citation = CitationResponse(
-                        chunk_id=item.chunk.id,
-                        resource_id=item.resource.id,
-                        resource_title=item.resource.title,
-                        source_type=item.chunk.source_type,
-                        excerpt=excerpt,
-                        page=item.chunk.page,
-                        slide=item.chunk.slide,
-                        start_ts=item.chunk.start_ts,
-                        end_ts=item.chunk.end_ts,
-                        code_path=item.chunk.code_path,
-                        line_start=item.chunk.line_start,
-                        line_end=item.chunk.line_end,
-                    )
-                    claims.append(GroundedClaimResponse(text=excerpt, citations=[citation]))
+                    claims.append(GroundedClaimResponse(text=excerpt, citations=[item.citation(excerpt)]))
                     break
         return claims
 
 
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[\w'-]+", text.casefold())
+
+
+def _normalized(text: str) -> str:
+    return " ".join(_tokens(text))
+
+
 class CitationVerifier:
-    def verify(self, claims: Sequence[GroundedClaimResponse], retrieved: Sequence[RetrievedEvidence]) -> bool:
+    """Rejects any answer whose claims cite chunks that were not retrieved or do not support the claim (BR-012)."""
+
+    def verify(self, claims: Sequence[GroundedClaimResponse], retrieved: Sequence[RetrievedEvidence], *, mode: Literal["demo", "live"] = "demo") -> bool:
         by_id = {item.chunk.id: item for item in retrieved}
         if not claims:
             return False
@@ -129,24 +125,32 @@ class CitationVerifier:
                 return False
             for citation in claim.citations:
                 source = by_id.get(citation.chunk_id)
-                if source is None or citation.resource_id != source.resource.id:
+                if source is None or citation != source.citation(citation.excerpt):
                     return False
-                if citation.resource_title != source.resource.title or citation.source_type != source.chunk.source_type:
+                if mode == "demo":
+                    if not _text_overlaps(claim.text, source.chunk.content) or not _text_overlaps(citation.excerpt, source.chunk.content):
+                        return False
+                elif _normalized(citation.excerpt) not in _normalized(source.chunk.content):
                     return False
-                if citation.page != source.chunk.page or citation.slide != source.chunk.slide:
-                    return False
-                if citation.start_ts != source.chunk.start_ts or citation.end_ts != source.chunk.end_ts:
-                    return False
-                if citation.code_path != source.chunk.code_path or citation.line_start != source.chunk.line_start or citation.line_end != source.chunk.line_end:
-                    return False
-                if not _text_overlaps(claim.text, source.chunk.content) or not _text_overlaps(citation.excerpt, source.chunk.content):
-                    return False
+            if mode == "live" and not _claim_covered(claim):
+                return False
         return True
 
 
+_STOP = DemoExtractiveGenerator._stop_words | {"a", "an", "of", "to", "in", "is", "it", "on", "or", "as", "by", "be", "its", "their", "they"}
+
+
+def _claim_covered(claim: GroundedClaimResponse) -> bool:
+    claim_tokens = {token for token in _tokens(claim.text) if token not in _STOP}
+    if not claim_tokens:
+        return False
+    quote_tokens = {token for citation in claim.citations for token in _tokens(citation.excerpt)}
+    return len(claim_tokens & quote_tokens) / len(claim_tokens) >= 0.5
+
+
 def _text_overlaps(candidate: str, source: str) -> bool:
-    normalized_candidate = " ".join(re.findall(r"[\w'-]+", candidate.casefold()))
-    normalized_source = " ".join(re.findall(r"[\w'-]+", source.casefold()))
+    normalized_candidate = _normalized(candidate)
+    normalized_source = _normalized(source)
     if not normalized_candidate:
         return False
     if normalized_candidate in normalized_source:

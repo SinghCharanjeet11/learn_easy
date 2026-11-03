@@ -1,0 +1,114 @@
+# Production stack (single host). Start with:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Required in .env.production: LEARNEASY_DOMAIN, POSTGRES_PASSWORD, SECRET_KEY (>= 32 random chars).
+# Web and API share one origin through Caddy, so cookies are first-party and CORS is not needed.
+
+x-api: &api
+  build:
+    context: ./api
+  image: learneasy-api:prod
+  restart: unless-stopped
+  env_file:
+    - path: .env.production
+      required: false
+  environment:
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-learneasy}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-learneasy}
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    COOKIE_SECURE: "true"
+    CORS_ORIGINS: https://${LEARNEASY_DOMAIN:?set LEARNEASY_DOMAIN}
+    EXPOSE_API_DOCS: "false"
+    LOG_FORMAT: json
+    RATE_LIMIT_BACKEND: postgres
+    JOBS_INLINE: "false"
+    # Only Caddy can reach the API (no published port), so forwarded headers from this network are trusted.
+    FORWARDED_ALLOW_IPS: "*"
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks: [internal]
+  read_only: true
+  tmpfs: [/tmp]
+
+services:
+  proxy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    environment:
+      LEARNEASY_DOMAIN: ${LEARNEASY_DOMAIN:?set LEARNEASY_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    networks: [internal, public]
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-learneasy}
+      POSTGRES_USER: ${POSTGRES_USER:-learneasy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-learneasy} -d ${POSTGRES_DB:-learneasy}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [internal]
+
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  backend:
+    <<: *api
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *api
+    command: ["python", "-m", "app.workers.run"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./app
+      args:
+        # Empty = same origin: the browser calls /api/* on the site it was served from.
+        NEXT_PUBLIC_API_URL: ""
+    image: learneasy-web:prod
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [internal]
+
+networks:
+  internal:
+    internal: true
+  public: {}
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

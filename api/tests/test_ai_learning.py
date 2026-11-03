@@ -4,6 +4,8 @@ from sqlalchemy.pool import StaticPool
 from pydantic import ValidationError
 import pytest
 
+from tests.conftest import seed_concept
+
 from app.db.base import Base
 from app.models.ai_notes import RefinementJob
 from app.models.learning import Concept, InterviewSession, LearningEvidence
@@ -11,9 +13,11 @@ from app.models.note import Note
 from app.models.user import User
 from app.schemas.learning import EvidenceCreate
 from app.schemas.note_ai import DiagramSpec
-from app.services import note_ai
+from app.services import jobs, refinement
 from app.services.diagrams import suggest_diagram
-from app.services.learning import answer_interview, derive_evidence_state, learning_home
+from app.services.assessment import derive_evidence_state
+from app.services.interview import answer_interview
+from app.services.recommendations import learning_home
 
 
 def _db(monkeypatch=None):
@@ -21,7 +25,7 @@ def _db(monkeypatch=None):
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     if monkeypatch:
-        monkeypatch.setattr(note_ai, "SessionLocal", factory)
+        monkeypatch.setattr(jobs, "SessionLocal", factory)
     return engine, factory
 
 
@@ -41,7 +45,7 @@ def test_refinement_preserves_raw_and_stale_job_is_discarded(monkeypatch):
         job = RefinementJob(note_id=note.id, owner_id=user.id, input_version=1, settings={"level": "organize"}, status="pending")
         db.add(job); db.commit(); note_id, job_id = note.id, job.id
 
-    note_ai.run_refinement_job(job_id)
+    jobs.process_job("refinement", job_id)
     with factory() as db:
         note = db.get(Note, note_id); job = db.get(RefinementJob, job_id)
         assert note.content == "Use `nextPtr` and $O(n)$ for traversal."
@@ -49,7 +53,7 @@ def test_refinement_preserves_raw_and_stale_job_is_discarded(monkeypatch):
         note.content = "Newer user text"; note.version += 1
         stale = RefinementJob(note_id=note.id, owner_id=note.owner_id, input_version=1, settings={"level": "grammar"}, status="pending")
         db.add(stale); db.commit(); stale_id = stale.id
-    note_ai.run_refinement_job(stale_id)
+    jobs.process_job("refinement", stale_id)
     with factory() as db:
         assert db.get(RefinementJob, stale_id).status == "stale"
         assert db.get(Note, note_id).content == "Newer user text"
@@ -58,7 +62,7 @@ def test_refinement_preserves_raw_and_stale_job_is_discarded(monkeypatch):
 
 def test_protected_code_formula_and_identifiers_are_masked_and_restored():
     original = "Use `nextPtr` with $O(n)$; keep `snake_case` stable."
-    masked = note_ai.mask_technical_content(original)
+    masked = refinement.mask_technical_content(original)
     assert "nextPtr" not in masked.text and "O(n)" not in masked.text and "snake_case" not in masked.text
     assert masked.restore_and_verify("A refined note: " + masked.text).endswith(original)
     token = next(iter(masked.spans))
@@ -93,6 +97,7 @@ def test_evidence_state_rule_requires_distinct_assessment_signals():
 
 
 def test_user_cannot_read_another_users_interview(client):
+    seed_concept(client)
     first = client.post("/api/v1/auth/register", json={"email": "first-interview@example.com", "password": "very-secure-pass"}).json()
     session = client.post("/api/v1/learning/interviews", json={"target_role": "Software Engineer"}, headers={"X-CSRF-Token": first["csrf_token"]})
     assert session.status_code == 201
@@ -103,6 +108,7 @@ def test_user_cannot_read_another_users_interview(client):
 
 
 def test_recent_interviews_are_owner_scoped(client):
+    seed_concept(client)
     first = client.post("/api/v1/auth/register", json={"email": "recent-one@example.com", "password": "very-secure-pass"}).json()
     csrf = {"X-CSRF-Token": first["csrf_token"]}
     owned = client.post("/api/v1/learning/interviews", json={"target_role": "Frontend Developer"}, headers=csrf)
@@ -161,7 +167,6 @@ def test_recommendations_cite_own_evidence_and_never_leak_to_another_owner():
 def test_note_refinement_and_voice_jobs_are_demo_labeled_and_owner_scoped(client, monkeypatch):
     from app.models.ai_notes import TranscriptionJob
 
-    monkeypatch.setattr(note_ai, "SessionLocal", client.testing_session_factory)
     first = client.post("/api/v1/auth/register", json={"email": "note-ai-owner@example.com", "password": "very-secure-pass"}).json()
     csrf = {"X-CSRF-Token": first["csrf_token"]}
     note = client.post("/api/v1/notes", json={"title": "Technical note", "content": "Use `nextPtr` and $O(n)$ when traversing."}, headers=csrf)

@@ -28,3 +28,9 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Design inspection working files
+.taste-skill/
+
+# Test coverage data
+.coverage

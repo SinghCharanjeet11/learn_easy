@@ -1,40 +1,44 @@
+import { http } from "@/lib/http";
 import type { components } from "@/types/api.gen";
 
 export type LearningResource = components["schemas"]["ResourceResponse"];
+export type ResourceChunk = components["schemas"]["ResourceChunkResponse"];
 export type RagAnswer = components["schemas"]["GroundedAnswerResponse"];
 export type RagAnswerRequest = components["schemas"]["ResourceSearchRequest"];
 export type ResourceSource = components["schemas"]["Body_upload_resource_api_v1_resources_upload_post"]["source_type"];
+export type TextResourceSource = components["schemas"]["ResourceTextCreate"]["source_type"];
+export type TutorContext = components["schemas"]["TutorContext"];
+export type TutorSessionSummary = components["schemas"]["TutorSessionSummary"];
+export type TutorSessionDetail = components["schemas"]["TutorSessionDetail"];
+export type TutorMessage = components["schemas"]["TutorMessageResponse"];
+export type TutorExchange = components["schemas"]["TutorExchange"];
 
-const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-function csrfToken(): string {
-  return document.cookie.split("; ").find((cookie) => cookie.startsWith("csrf_token="))?.split("=").slice(1).join("=") ?? "";
-}
-
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      ...(!(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
-      ...(init.method && init.method !== "GET" ? { "X-CSRF-Token": csrfToken() } : {}),
-      ...init.headers,
-    },
-  });
-  if (response.status === 204) return undefined as T;
-  if (!response.ok) throw new Error(`Resource request failed (${response.status})`);
-  return response.json() as Promise<T>;
-}
+const bound = (allowedMaxSeconds?: number | null) =>
+  allowedMaxSeconds === null || allowedMaxSeconds === undefined ? "" : `?allowed_max_seconds=${allowedMaxSeconds}`;
 
 export const ragApi = {
-  list: () => request<LearningResource[]>("/api/v1/resources"),
+  list: () => http<LearningResource[]>("/api/v1/resources?limit=200"),
+  get: (resourceId: number) => http<LearningResource>(`/api/v1/resources/${resourceId}`),
+  chunks: (resourceId: number, allowedMaxSeconds?: number | null) => http<ResourceChunk[]>(`/api/v1/resources/${resourceId}/chunks${bound(allowedMaxSeconds)}`),
   upload: (file: File, sourceType: ResourceSource, title: string) => {
     const body = new FormData();
     body.set("file", file);
     body.set("source_type", sourceType);
     if (title.trim()) body.set("title", title.trim());
-    return request<LearningResource>("/api/v1/resources/upload", { method: "POST", body });
+    return http<LearningResource>("/api/v1/resources/upload", { method: "POST", body });
   },
-  remove: (resourceId: number) => request<void>(`/api/v1/resources/${resourceId}`, { method: "DELETE" }),
-  answer: (payload: RagAnswerRequest) => request<RagAnswer>("/api/v1/resources/answer", { method: "POST", body: JSON.stringify(payload) }),
+  createText: (payload: components["schemas"]["ResourceTextCreate"]) => http<LearningResource>("/api/v1/resources/text", { method: "POST", json: payload }),
+  reindex: () => http<components["schemas"]["ReindexResponse"]>("/api/v1/resources/reindex", { method: "POST" }),
+  remove: (resourceId: number) => http<void>(`/api/v1/resources/${resourceId}`, { method: "DELETE" }),
+  answer: (payload: RagAnswerRequest) => http<RagAnswer>("/api/v1/resources/answer", { method: "POST", json: payload }),
+};
+
+export const tutorApi = {
+  sessions: () => http<TutorSessionSummary[]>("/api/v1/tutor/sessions?limit=50"),
+  session: (sessionId: number) => http<TutorSessionDetail>(`/api/v1/tutor/sessions/${sessionId}`),
+  create: (context?: TutorContext, title?: string) =>
+    http<TutorSessionSummary>("/api/v1/tutor/sessions", { method: "POST", json: { context: context ?? { kind: "none" }, title } }),
+  remove: (sessionId: number) => http<void>(`/api/v1/tutor/sessions/${sessionId}`, { method: "DELETE" }),
+  ask: (sessionId: number, text: string, allowedMaxSeconds: number | null) =>
+    http<TutorExchange>(`/api/v1/tutor/sessions/${sessionId}/messages`, { method: "POST", json: { text, allowed_max_seconds: allowedMaxSeconds, top_k: 8 } }),
 };
